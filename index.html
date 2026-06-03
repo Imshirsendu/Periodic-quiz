@@ -539,41 +539,66 @@
         const leaderboardList = document.getElementById('leaderboard-list');
 
         // 2. Fetch Global Leaderboard Function
-        async function fetchLeaderboard() {
-            const { data, error } = await supabaseClient
-                .from('leaderboard')
-                .select('*')
-                .order('score', { ascending: false })
-                .limit(3);
+       
+       async function fetchLeaderboard(showAll = false) {
+    const limitCount = showAll ? 50 : 5;
+    
+    const { data, error } = await supabaseClient
+        .from('leaderboard')
+        .select('*')
+        .order('score', { ascending: false })
+        .limit(limitCount);
 
-            if (error) {
-                console.error("Error fetching leaderboard:", error);
-            } else if (data) {
-                topScores = data;
-                updateLeaderboardUI();
-            }
+    if (error) {
+        console.error("Error fetching leaderboard:", error);
+    } else if (data) {
+        topScores = data;
+        // Pass the 'showAll' state explicitly so the UI knows what to render
+        updateLeaderboardUI(showAll);
+    }
+}
+
+       function updateLeaderboardUI(showingAll = false) {
+    if (topScores.length > 0) {
+        leaderboardWrapper.style.display = 'flex';
+        
+        document.getElementById('high-scorer-name').innerText = topScores[0].name;
+        document.getElementById('high-score-val').innerText = topScores[0].score;
+
+        leaderboardList.innerHTML = "";
+        
+        // Render the list of scores
+        topScores.forEach((entry, index) => {
+            const row = document.createElement('div');
+            row.classList.add('lb-row');
+            row.innerHTML = `
+                <span class="lb-rank">#${index + 1}</span>
+                <span class="lb-name">${entry.name}</span>
+                <span class="lb-score">${entry.score}</span>
+            `;
+            leaderboardList.appendChild(row);
+        });
+
+        // Add "Show All" button ONLY if we are NOT already showing all participants
+        // AND there are more than 5 results to show
+        if (!showingAll && topScores.length >= 5) {
+            const btn = document.createElement('button');
+            btn.innerText = "Show All Participants";
+            btn.style.width = "100%";
+            btn.style.padding = "10px";
+            btn.style.background = "transparent";
+            btn.style.color = "var(--theme-color)";
+            btn.style.border = "none";
+            btn.style.cursor = "pointer";
+            btn.style.fontSize = "0.8rem";
+            btn.style.textTransform = "uppercase";
+            btn.style.marginTop = "5px";
+            // This ensures we pass 'true' back to the fetch function
+            btn.onclick = () => fetchLeaderboard(true);
+            leaderboardList.appendChild(btn);
         }
-
-        function updateLeaderboardUI() {
-            if (topScores.length > 0) {
-                leaderboardWrapper.style.display = 'flex';
-                
-                document.getElementById('high-scorer-name').innerText = topScores[0].name;
-                document.getElementById('high-score-val').innerText = topScores[0].score;
-
-                leaderboardList.innerHTML = "";
-                topScores.forEach((entry, index) => {
-                    const row = document.createElement('div');
-                    row.classList.add('lb-row');
-                    row.innerHTML = `
-                        <span class="lb-rank">#${index + 1}</span>
-                        <span class="lb-name">${entry.name}</span>
-                        <span class="lb-score">${entry.score}</span>
-                    `;
-                    leaderboardList.appendChild(row);
-                });
-            }
-        }
+    }
+}
         
         // 3. Pull the top scores as soon as the page loads
         fetchLeaderboard();
