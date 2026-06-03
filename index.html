@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sleek Periodic Table & Quiz</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧪</text></svg>">
+    <style>
+        :root {
+            --bg-dark: #070709;
+            --glass-bg: rgba(20, 20, 25, 0.45);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --text-main: #ffffff;
+            --text-dim: #8b8b9e;
+            --correct-color: #2ecc71;
+            --incorrect-color: #e74c3c;
+            --theme-color: #3498db;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            background: radial-gradient(circle at 50% -10%, #1a1a24 0%, var(--bg-dark) 70%);
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 30px 10px;
+            overflow-x: hidden;
+        }
+
+        /* Top Navigation */
+        .nav-toggle {
+            display: flex;
+            background: rgba(0,0,0,0.4);
+            border: 1px solid var(--glass-border);
+            border-radius: 30px;
+            padding: 5px;
+            margin-bottom: 30px;
+            backdrop-filter: blur(10px);
+            z-index: 100;
+        }
+
+        .nav-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-dim);
+            padding: 10px 30px;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .nav-btn.active {
+            background: var(--glass-border);
+            color: #fff;
+            box-shadow: 0 0 15px rgba(255,255,255,0.1);
+        }
+
+        /* LEADERBOARD (Top Right) - Sleek & Expandable */
+        .leaderboard-wrapper {
+            position: absolute;
+            top: 35px;
+            right: 40px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            z-index: 1000;
+        }
+
+        .leaderboard-label {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--glass-border);
+            padding: 6px 12px;
+            border-radius: 6px;
+            color: var(--text-dim);
+            font-size: 0.7rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+
+        .leaderboard-dropdown-container {
+            position: relative;
+        }
+
+        .leaderboard-toggle {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--glass-border);
+            padding: 6px 16px;
+            border-radius: 6px;
+            color: var(--text-dim);
+            font-size: 0.8rem;
+            font-weight: 400;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: inherit;
+        }
+
+        .leaderboard-toggle:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .leaderboard-toggle #high-scorer-name {
+            color: #ffffff;
+            font-weight: 600;
+            letter-spacing: 1px;
+            text-transform: none;
+        }
+
+        .leaderboard-toggle .score-val {
+            color: var(--theme-color);
+            font-size: 1.1rem;
+            font-weight: 700;
+            margin-left: 2px;
+        }
+
+        .dropdown-icon {
+            width: 14px;
+            height: 14px;
+            transition: transform 0.3s ease;
+        }
+
+        .leaderboard-toggle.expanded .dropdown-icon {
+            transform: rotate(180deg);
+        }
+
+        .leaderboard-menu {
+            position: absolute;
+            top: 100%;
+            right: 0;
+            margin-top: 8px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            width: 100%;
+            min-width: 260px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.6);
+            overflow: hidden;
+            opacity: 0;
+            transform: translateY(-10px);
+            transition: all 0.3s ease;
+            pointer-events: none;
+        }
+
+        .leaderboard-menu.visible {
+            opacity: 1;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
+
+        .lb-row {
+            display: flex;
+            align-items: center;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--glass-border);
+        }
+
+        .lb-row:last-child { border-bottom: none; }
+
+        .lb-rank {
+            color: var(--text-dim);
+            font-size: 0.8rem;
+            font-weight: 700;
+            width: 30px;
+        }
+
+        .lb-name {
+            color: #fff;
+            flex-grow: 1;
+            font-size: 0.95rem;
+            font-weight: 500;
+        }
+
+        .lb-score {
+            color: var(--theme-color);
+            font-weight: 700;
+            font-size: 1rem;
+        }
+
+        /* View Containers */
+        #explorer-view, #quiz-view {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: opacity 0.4s ease;
+        }
+
+        .hidden { display: none !important; opacity: 0; }
+
+        /* ================= EXPLORER STYLES ================= */
+        .periodic-table {
+            display: grid;
+            grid-template-columns: repeat(18, minmax(40px, 65px));
+            grid-template-rows: repeat(10, minmax(45px, 65px));
+            gap: 6px;
+            position: relative;
+            max-width: 1400px;
+        }
+
+        .detail-panel {
+            grid-column: 3 / 13;
+            grid-row: 1 / 4;
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            margin: 2px;
+            display: flex;
+            overflow: hidden;
+            opacity: 0.5;
+            transition: all 0.4s ease;
+        }
+        .detail-panel.active { opacity: 1; }
+
+        .panel-image-wrapper { width: 35%; background: #000; }
+        .panel-image-wrapper img { width: 100%; height: 100%; object-fit: cover; mask-image: linear-gradient(to right, black 60%, transparent 100%); -webkit-mask-image: linear-gradient(to right, black 60%, transparent 100%); }
+        .panel-info { width: 65%; padding: 15px 25px 15px 15px; display: flex; flex-direction: column; }
+        .panel-symbol { font-size: 2.8rem; font-weight: 800; color: var(--theme-color); }
+        .panel-name { font-size: 1.5rem; letter-spacing: 0.5px; margin-left: 10px;}
+        .panel-category { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 2px; color: var(--theme-color); margin: 6px 0 12px 0; }
+        .panel-fact { font-size: 0.85rem; line-height: 1.5; color: #c4c4d4; border-top: 1px solid var(--glass-border); padding-top: 12px; overflow-y: auto; flex-grow: 1; padding-right: 10px; }
+        
+        .element { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: all 0.25s ease; backdrop-filter: blur(4px); position: relative;}
+        .element:hover, .element.selected { transform: scale(1.15); z-index: 10; background: #1a1a24; border-color: var(--cat-color); box-shadow: 0 0 15px var(--cat-color-dim); }
+        .element .atomic-number { font-size: 0.55rem; color: var(--text-dim); position: absolute; top: 4px; left: 5px; }
+        .element .symbol { font-size: 1.15rem; font-weight: 600; color: #fff; }
+
+        /* ================= QUIZ STYLES ================= */
+        .quiz-container {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            width: 100%;
+            max-width: 700px;
+            padding: 40px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            margin-top: 10px;
+        }
+
+        /* Name Input Screen */
+        .name-input-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+
+        .name-input-wrapper h2 {
+            font-size: 2rem;
+            margin-bottom: 10px;
+            color: var(--theme-color);
+        }
+
+        .name-input-wrapper p {
+            color: var(--text-dim);
+            margin-bottom: 30px;
+        }
+
+        .custom-input {
+            width: 80%;
+            background: rgba(0,0,0,0.3);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            padding: 15px 20px;
+            font-size: 1.2rem;
+            color: #fff;
+            margin-bottom: 30px;
+            text-align: center;
+            outline: none;
+            transition: border-color 0.3s ease;
+        }
+
+        .custom-input:focus {
+            border-color: var(--theme-color);
+            box-shadow: 0 0 15px rgba(52, 152, 219, 0.2);
+        }
+
+        .quiz-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 1px solid var(--glass-border); padding-bottom: 15px; }
+        .quiz-title { font-size: 1.5rem; font-weight: 300; letter-spacing: 2px; text-transform: uppercase; }
+        .quiz-score { font-size: 1.2rem; font-weight: 600; color: var(--theme-color); }
+
+        .question-text { font-size: 1.3rem; line-height: 1.5; margin-bottom: 30px; }
+        
+        .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 30px; }
+        .option-btn { background: rgba(255,255,255,0.03); border: 1px solid var(--glass-border); border-radius: 8px; padding: 15px; font-size: 1rem; color: #fff; cursor: pointer; transition: all 0.3s ease; }
+        .option-btn:hover:not(:disabled) { background: rgba(255,255,255,0.1); transform: translateY(-2px); }
+        .option-btn.correct { background: rgba(46, 204, 113, 0.1); border-color: var(--correct-color); box-shadow: 0 0 20px rgba(46, 204, 113, 0.4); }
+        .option-btn.incorrect { background: rgba(231, 76, 60, 0.1); border-color: var(--incorrect-color); box-shadow: 0 0 20px rgba(231, 76, 60, 0.4); }
+        .option-btn:disabled { cursor: default; }
+
+        .action-btn { background: var(--theme-color); color: #fff; border: none; padding: 12px 35px; font-size: 1.1rem; font-weight: 600; border-radius: 30px; cursor: pointer; transition: 0.3s; display: block; margin: 0 auto; }
+        .action-btn:hover { box-shadow: 0 0 20px rgba(52, 152, 219, 0.5); transform: translateY(-2px); }
+
+        /* Results Screen */
+        .results-summary { text-align: center; margin-bottom: 30px; }
+        .results-summary h2 { font-size: 2.2rem; margin-bottom: 10px; color: var(--theme-color); }
+        
+        .mistake-card { background: rgba(231, 76, 60, 0.05); border-left: 4px solid var(--incorrect-color); padding: 15px; margin-bottom: 15px; border-radius: 0 8px 8px 0; }
+        .mistake-q { font-weight: 600; margin-bottom: 8px; font-size: 1.1rem;}
+        .mistake-a { color: var(--correct-color); font-weight: 600; margin-bottom: 8px; }
+        .mistake-exp { font-size: 0.9rem; color: #b0b0c0; line-height: 1.4; max-height: 100px; overflow-y: auto;}
+
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); }
+        ::-webkit-scrollbar-thumb { background-color: var(--glass-border); border-radius: 4px; }
+
+        /* ================================================== */
+        /* ============ MOBILE RESPONSIVENESS =============== */
+        /* ================================================== */
+        @media (max-width: 768px) {
+            body {
+                padding: 15px 10px;
+            }
+
+            /* Center leaderboard on mobile and flow naturally */
+            .leaderboard-wrapper {
+                position: relative;
+                top: 0;
+                right: 0;
+                margin-bottom: 25px;
+                width: 100%;
+                justify-content: center;
+            }
+
+            /* Fix dropdown alignment so it doesn't bleed off-screen */
+            .leaderboard-menu {
+                right: auto;
+                left: 50%;
+                transform: translateX(-50%) translateY(-10px);
+            }
+            .leaderboard-menu.visible {
+                transform: translateX(-50%) translateY(0);
+            }
+
+            /* Allow Periodic Table to scroll horizontally */
+            #explorer-view {
+                align-items: flex-start; /* Prevents left side from being cut off */
+                width: 100vw;
+                overflow-x: auto;
+                padding: 0 15px 20px 15px;
+            }
+
+            .periodic-table {
+                min-width: 850px; /* Forces table to keep its desktop shape */
+                gap: 5px;
+            }
+
+            /* Adjust the detail panel for the slightly squished mobile grid */
+           /* Adjust the detail panel for the slightly squished mobile grid */
+            .detail-panel {
+                grid-column: 3 / 15; /* Starts safely in Col 3, avoiding overlap! */
+                flex-direction: row; /* Keeps side-by-side layout */
+                z-index: 20;         /* Ensures it stays above the grid elements */
+                position: relative;  /* Helps maintain positioning context */
+                margin-top: 10px;    /* Adds space so it doesn't overlap top rows */
+            }
+            
+            .panel-image-wrapper {
+                width: 100%;
+                height: 120px;
+            }
+            
+            .panel-image-wrapper img {
+                mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
+                -webkit-mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
+            }
+
+            .panel-info {
+                width: 100%;
+                padding: 10px 15px;
+            }
+
+            .panel-symbol {
+                font-size: 2rem;
+            }
+            
+            .panel-name {
+                font-size: 1.2rem;
+            }
+
+            /* Quiz Mobile Fixes */
+            .quiz-container {
+                padding: 25px 20px;
+                width: 95%;
+            }
+
+            .options-grid {
+                grid-template-columns: 1fr; /* Stack buttons vertically for thumbs */
+                gap: 12px;
+            }
+
+            .quiz-title {
+                font-size: 1.2rem;
+            }
+
+            .quiz-score {
+                font-size: 1rem;
+            }
+            
+            .question-text {
+                font-size: 1.1rem;
+                margin-bottom: 20px;
+            }
+
+            .name-input-wrapper h2 {
+                font-size: 1.6rem;
+            }
+            
+            .custom-input {
+                width: 100%;
+            }
+            
+            .nav-toggle {
+                margin-bottom: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="leaderboard-wrapper" id="leaderboard-wrapper" style="display: none;">
+        <div class="leaderboard-label">Leader Board</div>
+        <div class="leaderboard-dropdown-container">
+            <button class="leaderboard-toggle" id="leaderboard-toggle">
+                Highest Scorer: <span id="high-scorer-name">--</span> 
+                <span class="score-val" id="high-score-val">0</span>
+                <svg class="dropdown-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            </button>
+            <div class="leaderboard-menu" id="leaderboard-menu">
+                <div id="leaderboard-list">
+                    </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="nav-toggle">
+        <button class="nav-btn active" id="nav-explorer">Explorer</button>
+        <button class="nav-btn" id="nav-quiz">Knowledge Quiz</button>
+    </div>
+    
+    <div id="explorer-view">
+        <div class="periodic-table" id="periodic-table">
+            <div class="detail-panel" id="detail-panel">
+                <div class="panel-image-wrapper">
+                    <img id="panel-img" src="" style="display:none;" alt="">
+                </div>
+                <div class="panel-info">
+                    <div class="panel-header">
+                        <span class="panel-symbol" id="panel-symbol">--</span>
+                        <span class="panel-name" id="panel-name">The Elements</span>
+                    </div>
+                    <div class="panel-category" id="panel-category">Interactive Explorer</div>
+                    <div class="panel-fact" id="panel-fact">
+                        Hover or click on any element in the grid to reveal its real-world properties and photography.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="quiz-view" class="hidden">
+        
+        <div class="quiz-container" id="quiz-name-state">
+            <div class="name-input-wrapper">
+                <h2>Welcome to the Quiz</h2>
+                <p>Test your elemental knowledge. Top scores will be immortalized on the board.</p>
+                <input type="text" id="username-input" class="custom-input" placeholder="Type in your name..." autocomplete="off" />
+                <button class="action-btn" id="start-btn">Enter Arena</button>
+            </div>
+        </div>
+
+        <div class="quiz-container hidden" id="quiz-active-state">
+            <div class="quiz-header">
+                <div class="quiz-title">Question <span id="q-current">1</span>/10</div>
+                <div class="quiz-score">Score: <span id="score">0</span></div>
+            </div>
+            <div class="question-text" id="question-text">Question goes here?</div>
+            <div class="options-grid" id="options-grid">
+                </div>
+            <button class="action-btn hidden" id="next-btn">Next Question</button>
+        </div>
+
+        <div class="quiz-container hidden" id="quiz-results-state">
+            <div class="results-summary">
+                <h2 id="results-greeting">Quiz Complete!</h2>
+                <p>You scored <strong id="final-score" style="color: var(--theme-color); font-size: 1.2rem;">0</strong> out of 10.</p>
+            </div>
+            <div id="mistakes-container">
+                </div>
+            <button class="action-btn" id="restart-btn" style="margin-top: 30px;">Play Again</button>
+        </div>
+    </div>
+
+    <script src="data.js"></script>
+    <script src="quizData.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <script>
+       // ==========================================
+        // LEADERBOARD & USER STATE
+        // ==========================================
+        let currentUsername = "";
+        let topScores = [];
+
+        // 1. Initialize Supabase (Safe initialization)
+        if (typeof window.supabaseClient === 'undefined') {
+            const supabaseUrl = 'https://vkfrfyerjoqhfbwrigjl.supabase.co';
+            const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZrZnJmeWVyam9xaGZid3JpZ2psIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk5ODgwNzEsImV4cCI6MjA5NTU2NDA3MX0.tMzdDYb2d9v4TRf9L_5bwrdZCjLwlQyL9fDVf-srCTw';
+            
+            window.supabaseClient = window.supabase.createClient(supabaseUrl, supabaseKey, {
+                auth: {
+                    persistSession: false
+                }
+            });
+        }
+        const supabaseClient = window.supabaseClient;
+
+        const leaderboardWrapper = document.getElementById('leaderboard-wrapper');
+        const leaderboardToggle = document.getElementById('leaderboard-toggle');
+        const leaderboardMenu = document.getElementById('leaderboard-menu');
+        const leaderboardList = document.getElementById('leaderboard-list');
+
+        // 2. Fetch Global Leaderboard Function
+        async function fetchLeaderboard() {
+            const { data, error } = await supabaseClient
+                .from('leaderboard')
+                .select('*')
+                .order('score', { ascending: false })
+                .limit(3);
+
+            if (error) {
+                console.error("Error fetching leaderboard:", error);
+            } else if (data) {
+                topScores = data;
+                updateLeaderboardUI();
+            }
+        }
+
+        function updateLeaderboardUI() {
+            if (topScores.length > 0) {
+                leaderboardWrapper.style.display = 'flex';
+                
+                document.getElementById('high-scorer-name').innerText = topScores[0].name;
+                document.getElementById('high-score-val').innerText = topScores[0].score;
+
+                leaderboardList.innerHTML = "";
+                topScores.forEach((entry, index) => {
+                    const row = document.createElement('div');
+                    row.classList.add('lb-row');
+                    row.innerHTML = `
+                        <span class="lb-rank">#${index + 1}</span>
+                        <span class="lb-name">${entry.name}</span>
+                        <span class="lb-score">${entry.score}</span>
+                    `;
+                    leaderboardList.appendChild(row);
+                });
+            }
+        }
+        
+        // 3. Pull the top scores as soon as the page loads
+        fetchLeaderboard();
+
+        // Dropdown Click Handler
+        leaderboardToggle.addEventListener('click', () => {
+            leaderboardToggle.classList.toggle('expanded');
+            leaderboardMenu.classList.toggle('visible');
+        });
+        
+        // Close dropdown if clicking anywhere outside of it
+        document.addEventListener('click', (e) => {
+            if (!leaderboardWrapper.contains(e.target)) {
+                leaderboardToggle.classList.remove('expanded');
+                leaderboardMenu.classList.remove('visible');
+            }
+        });
+
+        // ==========================================
+        // UI TOGGLE LOGIC
+        // ==========================================
+        const navExplorer = document.getElementById('nav-explorer');
+        const navQuiz = document.getElementById('nav-quiz');
+        const viewExplorer = document.getElementById('explorer-view');
+        const viewQuiz = document.getElementById('quiz-view');
+
+        navExplorer.addEventListener('click', () => {
+            navExplorer.classList.add('active');
+            navQuiz.classList.remove('active');
+            viewExplorer.classList.remove('hidden');
+            viewQuiz.classList.add('hidden');
+        });
+
+        navQuiz.addEventListener('click', () => {
+            navQuiz.classList.add('active');
+            navExplorer.classList.remove('active');
+            viewQuiz.classList.remove('hidden');
+            viewExplorer.classList.add('hidden');
+        });
+
+        // ==========================================
+        // EXPLORER LOGIC
+        // ==========================================
+        const categoryColors = {
+            "diatomic nonmetal": { main: "#3498db", dim: "rgba(52, 152, 219, 0.3)" },
+            "noble gas": { main: "#9b59b6", dim: "rgba(155, 89, 182, 0.3)" },
+            "alkali metal": { main: "#e74c3c", dim: "rgba(231, 76, 60, 0.3)" },
+            "alkaline earth metal": { main: "#e67e22", dim: "rgba(230, 126, 34, 0.3)" },
+            "metalloid": { main: "#2ecc71", dim: "rgba(46, 204, 113, 0.3)" },
+            "polyatomic nonmetal": { main: "#1abc9c", dim: "rgba(26, 188, 156, 0.3)" },
+            "post-transition metal": { main: "#f1c40f", dim: "rgba(241, 196, 15, 0.3)" },
+            "transition metal": { main: "#fd79a8", dim: "rgba(253, 121, 168, 0.3)" },
+            "lanthanide": { main: "#00cec9", dim: "rgba(0, 206, 201, 0.3)" },
+            "actinide": { main: "#a29bfe", dim: "rgba(162, 155, 254, 0.3)" },
+            "unknown": { main: "#ffffff", dim: "rgba(255, 255, 255, 0.3)" }
+        };
+
+        const grid = document.getElementById('periodic-table');
+        const panel = document.getElementById('detail-panel');
+        
+        periodicData.elements.forEach(el => {
+            const elDiv = document.createElement('div');
+            elDiv.classList.add('element');
+            elDiv.style.gridColumn = el.xpos;
+            elDiv.style.gridRow = el.ypos;
+            
+            let catKey = "unknown";
+            Object.keys(categoryColors).forEach(key => {
+                if(el.category && el.category.toLowerCase().includes(key)) catKey = key;
+            });
+            const colors = categoryColors[catKey];
+            elDiv.style.setProperty('--cat-color', colors.main);
+            elDiv.style.setProperty('--cat-color-dim', colors.dim);
+            
+            elDiv.innerHTML = `<span class="atomic-number">${el.number}</span><span class="symbol">${el.symbol}</span>`;
+
+            elDiv.addEventListener('mouseenter', () => {
+                document.querySelectorAll('.element').forEach(e => e.classList.remove('selected'));
+                elDiv.classList.add('selected');
+                document.getElementById('panel-symbol').innerText = el.symbol;
+                document.getElementById('panel-name').innerText = el.name;
+                document.getElementById('panel-category').innerText = `No. ${el.number} • ${el.category || "Unknown"}`;
+                const factContainer = document.getElementById('panel-fact');
+                factContainer.innerText = el.summary;
+                factContainer.scrollTop = 0; 
+                panel.style.setProperty('--theme-color', colors.main);
+                panel.classList.add('active');
+
+                const imgElement = document.getElementById('panel-img');
+                if (el.image && el.image.url) {
+                    imgElement.src = el.image.url;
+                    imgElement.style.display = 'block';
+                } else {
+                    imgElement.style.display = 'none';
+                }
+            });
+            
+            // Add touch support for mobile exploration
+            elDiv.addEventListener('touchstart', (e) => {
+                e.preventDefault(); // Prevents double-firing with mouse events on some devices
+                elDiv.dispatchEvent(new Event('mouseenter'));
+            });
+
+            grid.appendChild(elDiv);
+        });
+
+        // ==========================================
+        // QUIZ ENGINE LOGIC
+        // ==========================================
+        let currentScore = 0;
+        let questionIndex = 0;
+        let currentQuizQuestions = [];
+        let incorrectAnswers = []; 
+
+        const startBtn = document.getElementById('start-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        const nameInput = document.getElementById('username-input');
+
+        function shuffleArray(array) {
+            let curId = array.length;
+            while (0 !== curId) {
+                let randId = Math.floor(Math.random() * curId);
+                curId -= 1;
+                let tmp = array[curId];
+                array[curId] = array[randId];
+                array[randId] = tmp;
+            }
+            return array;
+        }
+
+        // Handle the Name Submission
+        startBtn.addEventListener('click', () => {
+            const val = nameInput.value.trim();
+            if (val === "") {
+                alert("Please enter a name to start the quiz.");
+                return;
+            }
+            currentUsername = val;
+            
+            // Hide name screen, show active quiz
+            document.getElementById('quiz-name-state').classList.add('hidden');
+            startQuiz();
+        });
+
+        function startQuiz() {
+            currentScore = 0;
+            questionIndex = 0;
+            incorrectAnswers = [];
+            document.getElementById('score').innerText = "0";
+            
+            const shuffledBank = shuffleArray([...quizBank]);
+            currentQuizQuestions = shuffledBank.slice(0, 10);
+            
+            document.getElementById('quiz-active-state').classList.remove('hidden');
+            document.getElementById('quiz-results-state').classList.add('hidden');
+            
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            nextBtn.classList.add('hidden');
+            const currentQ = currentQuizQuestions[questionIndex];
+            
+            document.getElementById('q-current').innerText = questionIndex + 1;
+            document.getElementById('question-text').innerText = currentQ.q;
+            
+            const optionsGrid = document.getElementById('options-grid');
+            optionsGrid.innerHTML = ""; 
+            
+            const shuffledOptions = shuffleArray([...currentQ.options]);
+
+            shuffledOptions.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.classList.add('option-btn');
+                btn.innerText = opt;
+                btn.onclick = () => handleAnswer(btn, opt, currentQ);
+                optionsGrid.appendChild(btn);
+            });
+        }
+
+        function handleAnswer(clickedBtn, selectedText, questionData) {
+            const allBtns = document.querySelectorAll('.option-btn');
+            allBtns.forEach(b => b.disabled = true);
+
+            const isCorrect = (selectedText === questionData.a);
+
+            if (isCorrect) {
+                clickedBtn.classList.add('correct');
+                currentScore++;
+                document.getElementById('score').innerText = currentScore;
+            } else {
+                clickedBtn.classList.add('incorrect');
+                allBtns.forEach(b => {
+                    if(b.innerText === questionData.a) b.classList.add('correct');
+                });
+                incorrectAnswers.push(questionData);
+            }
+
+            nextBtn.classList.remove('hidden');
+        }
+
+        nextBtn.addEventListener('click', () => {
+            questionIndex++;
+            if (questionIndex < 10) {
+                loadQuestion();
+            } else {
+                showResults();
+            }
+        });
+
+        function showResults() {
+            document.getElementById('quiz-active-state').classList.add('hidden');
+            document.getElementById('quiz-results-state').classList.remove('hidden');
+            
+            document.getElementById('results-greeting').innerText = `Hey ${currentUsername},`;
+            document.getElementById('final-score').innerText = currentScore;
+            
+            // 4. Save to Supabase and Refresh
+            async function saveAndFetch() {
+                const { error } = await supabaseClient
+                    .from('leaderboard')
+                    .insert([{ name: currentUsername, score: currentScore }]);
+                
+                if (error) {
+                    console.error("Error saving score:", error);
+                }
+
+                await fetchLeaderboard();
+            }
+
+            saveAndFetch();
+            
+            // Populate Mistakes
+            const mistakesContainer = document.getElementById('mistakes-container');
+            mistakesContainer.innerHTML = "";
+            
+            if (incorrectAnswers.length === 0) {
+                mistakesContainer.innerHTML = "<h3 style='text-align:center; color: var(--correct-color);'>Flawless Victory!</h3>";
+                return;
+            }
+
+            const heading = document.createElement('h3');
+            heading.innerText = "Let's review what you missed:";
+            heading.style.marginBottom = "20px";
+            mistakesContainer.appendChild(heading);
+
+            incorrectAnswers.forEach(mistake => {
+                const card = document.createElement('div');
+                card.classList.add('mistake-card');
+                card.innerHTML = `
+                    <div class="mistake-q">${mistake.q}</div>
+                    <div class="mistake-a">Correct Answer: ${mistake.a}</div>
+                    <div class="mistake-exp">${mistake.exp}</div>
+                `;
+                mistakesContainer.appendChild(card);
+            });
+        }
+
+        restartBtn.addEventListener('click', startQuiz);
+    </script>
+</body>
+</html>
